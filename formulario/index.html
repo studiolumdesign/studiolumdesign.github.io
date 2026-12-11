@@ -191,35 +191,6 @@
     .opcao:has(input:checked) { border-color: var(--amendoa); background: rgba(143, 96, 65, .06); }
     .opcao input:focus-visible { outline: 2px solid var(--amendoa); outline-offset: 3px; }
 
-    .anexos { margin-top: 22px; }
-    .anexar {
-      font-family: var(--sans);
-      font-size: 15px;
-      color: var(--amendoa);
-      background: none;
-      border: 1px dashed var(--linha);
-      border-radius: 6px;
-      padding: 12px 16px;
-      width: 100%;
-      text-align: left;
-      cursor: pointer;
-      transition: border-color .3s;
-    }
-    .anexar:hover { border-color: var(--amendoa); }
-    .anexos-nota { font-size: 13px; color: var(--amendoa); opacity: .8; margin: 8px 0 0; }
-    .miniaturas {
-      list-style: none; padding: 0; margin: 14px 0 0;
-      display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px;
-    }
-    .miniaturas li { position: relative; aspect-ratio: 1; border-radius: 6px; overflow: hidden; background: rgba(143, 96, 65, .1); }
-    .miniaturas img { width: 100%; height: 100%; object-fit: cover; display: block; }
-    .miniaturas button {
-      position: absolute; top: 4px; right: 4px;
-      width: 22px; height: 22px; border-radius: 50%;
-      border: 0; background: rgba(65, 15, 29, .85); color: var(--areia);
-      font-size: 14px; line-height: 22px; padding: 0; cursor: pointer;
-    }
-
     .erro {
       min-height: 22px;
       margin: 10px 0 0;
@@ -300,9 +271,9 @@
         <section class="tela abertura" data-tela="abertura">
           <h1>Boas-vindas ao studio LUM</h1>
           <p>Criamos identidades visuais sob medida, a partir da história de quem está sendo celebrado.</p>
-          <p>Projetos a partir de R$&nbsp;1.400. Conte sobre o seu evento e responderemos em até 2 dias úteis, com uma proposta.</p>
+          <p>Para solicitar uma proposta, conte um pouco sobre o seu evento. São 6 perguntas rápidas.</p>
           <div class="acoes so-avancar">
-            <button type="button" class="botao" data-avancar>Começar</button>
+            <button type="button" class="botao" data-avancar>Solicitar proposta</button>
           </div>
         </section>
 
@@ -363,12 +334,6 @@
           <h2><label for="identidade">Como você imagina a identidade visual do seu evento?</label></h2>
           <p class="descricao">Não precisa ter tudo definido. Conte sobre estilo, cores ou o que inspira você. Se tiver uma pasta no Pinterest ou outro link, pode colar aqui.</p>
           <textarea id="identidade" name="identidade" rows="1"></textarea>
-          <div class="anexos">
-            <input type="file" id="imagens" accept="image/*" multiple hidden>
-            <button type="button" class="anexar" id="anexar">+ Adicionar imagens de referência</button>
-            <p class="anexos-nota">Opcional. Até 5 imagens.</p>
-            <ul class="miniaturas" id="miniaturas"></ul>
-          </div>
           <p class="erro" aria-live="polite"></p>
           <div class="acoes">
             <button type="button" class="voltar" data-voltar>Voltar</button>
@@ -415,11 +380,6 @@
     const ENDERECO_SCRIPT = "https://script.google.com/macros/s/AKfycbzTIATJOAM6T_ayme1j4CFIBXdgJm7qwzuxPwmqXxYa_SSzeRWUzlTt04pDAo21WvgzvA/exec";
 
     const MSG_OBRIGATORIO = "Este campo é obrigatório.";
-    const MAX_IMAGENS = 5;
-    const MAX_LADO = 2400;          // pixels no maior lado, ao reduzir
-    const MAX_ORIGINAL = 10 * 1024 * 1024; // se não der para reduzir, aceita até 10 MB
-    const imagens = [];             // { nome, tipo, base64, previa }
-
     const MSG_FALHA = "Não foi possível enviar agora. Tente de novo em instantes.";
 
     const form = document.getElementById("formulario");
@@ -500,82 +460,6 @@
       if (erro) erro.textContent = "";
     });
 
-    // Imagens de referência
-    const campoImagens = document.getElementById("imagens");
-    const listaMini = document.getElementById("miniaturas");
-    const botaoAnexar = document.getElementById("anexar");
-    botaoAnexar.addEventListener("click", () => campoImagens.click());
-
-    function lerComoDataURL(arquivo) {
-      return new Promise((ok, falha) => {
-        const r = new FileReader();
-        r.onload = () => ok(r.result);
-        r.onerror = falha;
-        r.readAsDataURL(arquivo);
-      });
-    }
-
-    function reduzir(dataURL) {
-      return new Promise((ok, falha) => {
-        const img = new Image();
-        img.onload = () => {
-          const escala = Math.min(1, MAX_LADO / Math.max(img.width, img.height));
-          const c = document.createElement("canvas");
-          c.width = Math.round(img.width * escala);
-          c.height = Math.round(img.height * escala);
-          c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
-          ok(c.toDataURL("image/jpeg", 0.85));
-        };
-        img.onerror = falha;
-        img.src = dataURL;
-      });
-    }
-
-    function desenhaMiniaturas() {
-      listaMini.innerHTML = "";
-      imagens.forEach((im, k) => {
-        const li = document.createElement("li");
-        const img = document.createElement("img");
-        img.src = im.previa; img.alt = "";
-        const x = document.createElement("button");
-        x.type = "button"; x.textContent = "×"; x.setAttribute("aria-label", "Remover imagem");
-        x.addEventListener("click", () => { imagens.splice(k, 1); desenhaMiniaturas(); });
-        li.append(img, x);
-        listaMini.appendChild(li);
-      });
-      botaoAnexar.hidden = imagens.length >= MAX_IMAGENS;
-    }
-
-    campoImagens.addEventListener("change", async () => {
-      const erro = telas[atual].querySelector(".erro");
-      erro.textContent = "";
-      for (const arquivo of Array.from(campoImagens.files)) {
-        if (imagens.length >= MAX_IMAGENS) { erro.textContent = "Você pode enviar até 5 imagens."; break; }
-        if (!arquivo.type.startsWith("image/")) continue;
-        try {
-          const original = await lerComoDataURL(arquivo);
-          let final;
-          try { final = await reduzir(original); }
-          catch (e) {
-            if (arquivo.size > MAX_ORIGINAL) { erro.textContent = "Uma das imagens é grande demais."; continue; }
-            final = original;
-          }
-          const nomeBase = arquivo.name.replace(/\.[^.]+$/, "");
-          const tipo = final.slice(5, final.indexOf(";"));
-          imagens.push({
-            nome: tipo === "image/jpeg" ? nomeBase + ".jpg" : arquivo.name,
-            tipo: tipo,
-            base64: final.slice(final.indexOf(",") + 1),
-            previa: final
-          });
-        } catch (e) {
-          erro.textContent = "Não foi possível ler uma das imagens.";
-        }
-      }
-      campoImagens.value = "";
-      desenhaMiniaturas();
-    });
-
     form.addEventListener("submit", async e => {
       e.preventDefault();
       const tela = telas[atual];
@@ -588,8 +472,7 @@
         celebrar: form.celebrar.value.trim(),
         identidade: form.identidade.value.trim(),
         pagamento: valor(tela),
-        site: form.site.value,
-        imagens: imagens.map(({ nome, tipo, base64 }) => ({ nome, tipo, base64 }))
+        site: form.site.value
       };
 
       const botao = document.getElementById("enviar");
@@ -607,7 +490,7 @@
           const json = await resposta.json();
           if (!json.ok) throw new Error(json.erro || "falha");
         } else {
-          console.log("[prévia] respostas que seriam enviadas:", { ...dados, imagens: dados.imagens.map(i => i.nome) });
+          console.log("[prévia] respostas que seriam enviadas:", dados);
           await new Promise(r => setTimeout(r, 600));
         }
         mostrar(atual + 1);
